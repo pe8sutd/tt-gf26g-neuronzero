@@ -3,12 +3,12 @@ project:
   title:        "NeuronZero relay neuron (ESP32 CYD I2C)"      # Project title
   author:       "pe8sutd (NeuronZero by Gavin Tan)"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "9-input programmable neuron: MCP23017 + 3x MCP4461 I2C emulation for the ESP32 CYD, MATCH output, UART"      # One line description of what your project does
+  description:  "9-input programmable neuron: MCP23017 + 3x MCP4461 I2C emulation for the ESP32 CYD, with MATCH output"      # One line description of what your project does
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     12000000       # Clock frequency in Hz (or 0 if not applicable)
 
   # How many tiles your design occupies? A single tile is about 340x160 uM.
-  tiles: "1x2"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 3x4 or 4x4
+  tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 3x4 or 4x4
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
   top_module:  "tt_um_pe8sutd_neuronzero"
@@ -30,8 +30,8 @@ pinout:
   # Inputs
   ui[0]: "SCL"
   ui[1]: ""
-  ui[2]: "SELFTEST"
-  ui[3]: "UART_RX"
+  ui[2]: ""
+  ui[3]: ""
   ui[4]: ""
   ui[5]: ""
   ui[6]: ""
@@ -41,8 +41,8 @@ pinout:
   uo[0]: "MATCH_N"
   uo[1]: "MATCH"
   uo[2]: "CONFIGURED"
-  uo[3]: "SELFTEST_ON"
-  uo[4]: "UART_TX"
+  uo[3]: ""
+  uo[4]: ""
   uo[5]: "I2C_BUSY"
   uo[6]: "Z_NEG"
   uo[7]: ""

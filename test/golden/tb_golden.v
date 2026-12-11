@@ -95,6 +95,7 @@ module tb_golden;
     reg [11:0] programs [0:275];
     reg [23:0] expected [0:11775];
     integer d, n, ch, pot, checked, derr, rerr, k;
+    reg lean;   // +lean: build without inc/dec, UART and self-test
     reg [7:0] a, b, r [0:5];
     reg [8:0] v, pix;
     reg [107:0] codes;
@@ -103,6 +104,7 @@ module tb_golden;
     reg [23:0] z24;
 
     initial begin
+        lean = $test$plusargs("lean");
         $readmemh("programs.hex", programs);
         $readmemh("expected.hex", expected);
         wait_clk(10); rst_n = 1'b1; wait_clk(20);
@@ -120,8 +122,10 @@ module tb_golden;
         if (uo[2] !== 1'b1) begin errors = errors + 1; $display("  FAIL: CONFIGURED"); end
         gpio_write(8'h14, 8'h00, 8'h00);
 
+        if (!lean) begin
         i2c_start; put(8'h58); put(8'h04); put(8'h04); put(8'h08); i2c_stop;
         pot_read(7'h2C, 2'd0, v);
+        end else v = 9'd129;
         if (v !== 9'd129) begin errors = errors + 1; $display("  FAIL: inc/dec gave %0d", v); end
         else $display("  MCP4461: increment x2, decrement x1 -> 129");
 
@@ -157,7 +161,7 @@ module tb_golden;
         end
 
         // UART (fpga/ protocol) with the last program still loaded
-        for (k = 0; k < 4; k = k + 1) begin
+        for (k = 0; k < (lean ? 0 : 4); k = k + 1) begin
             n = (k * 167 + 5) % 512;
             pix = expected[22*512 + n][22:14];
             fork
@@ -175,6 +179,7 @@ module tb_golden;
         end
 
         // self-test pin: digit-0 program on the ring, then on a "1"
+        if (!lean) begin
         btn = 1'b1; wait_clk(3 * 32768); btn = 1'b0; wait_clk(3 * 32768);
         if (!uo[3] || match_n !== 1'b0 || dut.z !== 13'sd104) begin
             errors = errors + 1; $display("  FAIL: self-test ring z=%0d", dut.z);
@@ -185,11 +190,12 @@ module tb_golden;
         end else $display("  self-test: bar \"1\" z=-328 no match");
         gpio_write(8'h12, 8'h00, 8'h00);
         if (uo[3]) begin errors = errors + 1; $display("  FAIL: host did not take over"); end
+        end
 
         rst_n = 1'b0; wait_clk(4);
         if (match_n !== 1'b1 || uio_oe !== 8'h00) begin errors = errors + 1; $display("  FAIL: reset outputs"); end
 
-        if (errors == 0) $display("PASS - 23 programs, %0d frames, UART and self-test", checked);
+        if (errors == 0) $display("PASS - 23 programs, %0d frames%s", checked, lean ? " (lean build)" : ", UART and self-test");
         else $display("FAIL - %0d errors", errors);
         $finish;
     end

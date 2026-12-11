@@ -2,7 +2,7 @@
 
 # NeuronZero on Tiny Tapeout GF180 (TTGF26g)
 
-A 9-input programmable relay neuron that replaces the CMOD A7 FPGA of [NeuronZero](https://github.com/GavinnnTann/NeuronZero) and keeps its ESP32 (CYD) interface: an MCP23017 at I2C 0x20, three MCP4461 digipots at 0x2C-0x2E and an active-low MATCH output, plus the `fpga/` UART protocol.
+A 9-input programmable relay neuron that replaces the CMOD A7 FPGA of [NeuronZero](https://github.com/GavinnnTann/NeuronZero) and keeps its ESP32 (CYD) interface: an MCP23017 at I2C 0x20, three MCP4461 digipots at 0x2C-0x2E and an active-low MATCH output. Taped out as a 1x1 tile; the `full-1x2` branch adds the `fpga/` UART protocol and a self-test pin.
 
 - [Read the documentation for project](docs/info.md)
 - Full golden regression: `test/golden` (11,776 frames)
