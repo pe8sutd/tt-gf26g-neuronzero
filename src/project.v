@@ -40,7 +40,8 @@ module tt_um_pe8sutd_neuronzero #(
     parameter integer CLK_HZ   = 12000000,
     parameter integer BAUD     = 115200,
     parameter integer HAS_UART = 1,      // fpga/ UART link on ui[3]/uo[4]
-    parameter integer HAS_SELF = 1       // SELFTEST pin
+    parameter integer HAS_SELF = 1,      // SELFTEST pin
+    parameter integer HAS_INCDEC = 1     // MCP4461 increment/decrement
 ) (
     input  wire [7:0] ui_in,    // Dedicated inputs
     output wire [7:0] uo_out,   // Dedicated outputs
@@ -77,15 +78,15 @@ module tt_um_pe8sutd_neuronzero #(
 
     wire [35:0] wip0, wip1, wip2;
     wire [7:0]  rd_pot0, rd_pot1, rd_pot2;
-    nz_mcp4461 u_pot0 (
+    nz_mcp4461 #(.HAS_INCDEC(HAS_INCDEC)) u_pot0 (
         .clk(clk), .rst(rst), .sel(dev == 2'd1), .start(start), .wr(wr),
         .first(first), .wr_data(wr_data), .rd(rd), .rd_data(rd_pot0),
         .wipers(wip0));
-    nz_mcp4461 u_pot1 (
+    nz_mcp4461 #(.HAS_INCDEC(HAS_INCDEC)) u_pot1 (
         .clk(clk), .rst(rst), .sel(dev == 2'd2), .start(start), .wr(wr),
         .first(first), .wr_data(wr_data), .rd(rd), .rd_data(rd_pot1),
         .wipers(wip1));
-    nz_mcp4461 u_pot2 (
+    nz_mcp4461 #(.HAS_INCDEC(HAS_INCDEC)) u_pot2 (
         .clk(clk), .rst(rst), .sel(dev == 2'd3), .start(start), .wr(wr),
         .first(first), .wr_data(wr_data), .rd(rd), .rd_data(rd_pot2),
         .wipers(wip2));

@@ -16,6 +16,7 @@ from cocotb.triggers import ClockCycles
 # Features built in (must match HAS_UART / HAS_SELF in src/project.v)
 HAS_UART = True
 HAS_SELF = True
+HAS_INCDEC = True
 
 HALF = 15        # clocks per SCL half period: ~400 kHz at 12 MHz
 BIT = 104        # clocks per UART bit: 115200 baud at 12 MHz
@@ -171,8 +172,9 @@ async def test_cyd_i2c_protocol(dut):
                 assert got == codes[chip * 4 + ch], (chip, ch, got)
 
     # MCP4461 increment x2, decrement x1 on 0x2C channel 0 (from 96)
-    await b.write(0x2C, [0x04, 0x04, 0x08])
-    assert await b.read_pot(0, 0) == 97
+    if HAS_INCDEC:
+        await b.write(0x2C, [0x04, 0x04, 0x08])
+        assert await b.read_pot(0, 0) == 97
 
 
 @cocotb.test()

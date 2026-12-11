@@ -2,7 +2,7 @@
  * nz_mcp23017.v - the relay board's pixel expander, as the CYD sees it
  * Ported from NeuronZero fpga_cyd/src/mcp23017_model.v (MIT, Gavin Tan),
  * trimmed for silicon area: only the registers the relay board uses are
- * stored (IODIRA/B, IOCON, OLATA/B). Others read 0 and ignore writes.
+ * stored (IODIRA/B, IOCON.SEQOP, OLATA/B). Others read 0 and ignore writes.
  *
  *  - the first byte of a write sets the register pointer; each data byte
  *    writes that register and advances, wrapping after 0x15 (IOCON.SEQOP
@@ -28,17 +28,18 @@ module nz_mcp23017 (
     localparam IODIRA = 5'h00, IODIRB = 5'h01, IOCON = 5'h0A, IOCON2 = 5'h0B,
                GPIOA  = 5'h12, GPIOB  = 5'h13, OLATA = 5'h14, OLATB  = 5'h15;
 
-    reg [7:0] iodira, iodirb, iocon, olata, olatb;
+    reg [7:0] iodira, iodirb, olata, olatb;
+    reg       seqop_r;                 // IOCON bit 5 (SEQOP); other IOCON bits read 0
     reg [4:0] ptr;
 
-    wire seqop = iocon[5];
+    wire seqop = seqop_r;
     wire [4:0] ptr_next = seqop ? ptr : (ptr == 5'h15 ? 5'h00 : ptr + 5'd1);
 
     always @(*) begin
         case (ptr)
             IODIRA:        rd_data = iodira;
             IODIRB:        rd_data = iodirb;
-            IOCON, IOCON2: rd_data = iocon;
+            IOCON, IOCON2: rd_data = {2'b00, seqop_r, 5'b00000};
             GPIOA:         rd_data = olata & ~iodira;
             GPIOB:         rd_data = olatb & ~iodirb;
             OLATA:         rd_data = olata;
@@ -52,7 +53,7 @@ module nz_mcp23017 (
 
     always @(posedge clk) begin
         if (rst) begin
-            iodira <= 8'hFF; iodirb <= 8'hFF; iocon <= 8'h00;
+            iodira <= 8'hFF; iodirb <= 8'hFF; seqop_r <= 1'b0;
             olata  <= 8'h00; olatb  <= 8'h00; ptr   <= 5'd0;
         end else if (sel && wr) begin
             if (first) begin
@@ -61,7 +62,7 @@ module nz_mcp23017 (
                 case (ptr)
                     IODIRA:         iodira <= wr_data;
                     IODIRB:         iodirb <= wr_data;
-                    IOCON, IOCON2:  iocon  <= wr_data;
+                    IOCON, IOCON2:  seqop_r <= wr_data[5];
                     GPIOA, OLATA:   olata  <= wr_data;
                     GPIOB, OLATB:   olatb  <= wr_data;
                     default: ;

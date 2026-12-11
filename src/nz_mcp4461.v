@@ -16,7 +16,9 @@
  */
 `default_nettype none
 
-module nz_mcp4461 (
+module nz_mcp4461 #(
+    parameter integer HAS_INCDEC = 1   // C=01/10 increment/decrement
+) (
     input  wire        clk,
     input  wire        rst,
     input  wire        sel,
@@ -82,9 +84,9 @@ module nz_mcp4461 (
         if (sel && wr) begin
             if (expect_data && !first) begin
                 upd = cmd_v[2]; upd_ch = cmd_v[1:0]; upd_val = data9;
-            end else if (cmd == 2'b01 && new_v[2] && cur < 9'd256) begin
+            end else if (HAS_INCDEC != 0 && cmd == 2'b01 && new_v[2] && cur < 9'd256) begin
                 upd = 1'b1; upd_ch = new_v[1:0]; upd_val = cur + 9'd1;
-            end else if (cmd == 2'b10 && new_v[2] && cur > 9'd0) begin
+            end else if (HAS_INCDEC != 0 && cmd == 2'b10 && new_v[2] && cur > 9'd0) begin
                 upd = 1'b1; upd_ch = new_v[1:0]; upd_val = cur - 9'd1;
             end
         end
