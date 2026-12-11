@@ -13,6 +13,10 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles
 
+# Features built in (must match HAS_UART / HAS_SELF in src/project.v)
+HAS_UART = True
+HAS_SELF = True
+
 HALF = 15        # clocks per SCL half period: ~400 kHz at 12 MHz
 BIT = 104        # clocks per UART bit: 115200 baud at 12 MHz
 
@@ -193,7 +197,7 @@ async def test_neuron_over_i2c(dut):
             assert (uo >> 6) & 1 == int(node(p, codes) < 0), "Z_NEG"
 
 
-@cocotb.test()
+@cocotb.test(skip=not HAS_UART)
 async def test_uart_fpga_protocol(dut):
     """fpga/ protocol: AA lo hi -> 55 match z0 z1 z2 xor."""
     await setup(dut)
@@ -215,7 +219,7 @@ async def _send_frame(dut, p):
         await uart_send(dut, byte)
 
 
-@cocotb.test()
+@cocotb.test(skip=not HAS_SELF)
 async def test_selftest_and_reset(dut):
     """SELFTEST pin shows digit 0 on the ring (match); reset clears all."""
     await setup(dut)

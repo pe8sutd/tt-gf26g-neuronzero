@@ -37,8 +37,10 @@
 `default_nettype none
 
 module tt_um_pe8sutd_neuronzero #(
-    parameter integer CLK_HZ = 12000000,
-    parameter integer BAUD   = 115200
+    parameter integer CLK_HZ   = 12000000,
+    parameter integer BAUD     = 115200,
+    parameter integer HAS_UART = 1,      // fpga/ UART link on ui[3]/uo[4]
+    parameter integer HAS_SELF = 1       // SELFTEST pin
 ) (
     input  wire [7:0] ui_in,    // Dedicated inputs
     output wire [7:0] uo_out,   // Dedicated outputs
@@ -101,12 +103,13 @@ module tt_um_pe8sutd_neuronzero #(
     wire [107:0] codes = {wip2, wip1, wip0};
 
     // ---------------- self-test (the FPGA's BTN1) ----------------
+    reg  demo, demo_alt;
+    wire uart_frame;
+    generate if (HAS_SELF != 0) begin : g_self
     // Sampled every 2^15 clocks (~2.7 ms at 12 MHz) to debounce a button.
     reg [14:0] slow_cnt;
     reg [2:0]  btn_sync;
     reg        btn_slow, btn_prev;
-    reg        demo, demo_alt;
-    wire       uart_frame;
     always @(posedge clk) begin
         if (rst) begin
             slow_cnt <= 15'd0; btn_sync <= 3'd0; btn_slow <= 1'b0;
@@ -126,6 +129,9 @@ module tt_um_pe8sutd_neuronzero #(
             end
         end
     end
+    end else begin : g_noself
+    always @(posedge clk) begin demo <= 1'b0; demo_alt <= 1'b0; end
+    end endgenerate
 
     // ---------------- pixel source ----------------
     wire [8:0] uart_pixels;
@@ -150,10 +156,14 @@ module tt_um_pe8sutd_neuronzero #(
 
     // ---------------- UART link (fpga/ protocol) ----------------
     wire uart_tx;
+    generate if (HAS_UART != 0) begin : g_uart
     nz_uart_link #(.CLK_HZ(CLK_HZ), .BAUD(BAUD)) u_link (
         .clk(clk), .rst(rst), .rx(ui_in[3]), .tx(uart_tx),
         .frame(uart_frame), .pixels(uart_pixels),
         .done(done), .match(match), .z(z));
+    end else begin : g_nouart
+    assign uart_tx = 1'b1; assign uart_frame = 1'b0; assign uart_pixels = 9'd0;
+    end endgenerate
 
     // ---------------- outputs ----------------
     assign uo_out  = {1'b0, z[12], i2c_busy, uart_tx, demo, configured,
@@ -161,7 +171,7 @@ module tt_um_pe8sutd_neuronzero #(
     assign uio_out = 8'b0;                  // SDA only ever pulls low
     assign uio_oe  = {7'b0, sda_oe};
 
-    wire _unused = &{ena, ui_in[7:4], ui_in[1], uio_in[7:1], stop, 1'b0};
+    wire _unused = &{ena, ui_in[7:1], uio_in[7:1], stop, done, 1'b0};
 endmodule
 
 `default_nettype wire
