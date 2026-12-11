@@ -6,6 +6,7 @@ A 9-input programmable relay neuron that replaces the CMOD A7 FPGA of [NeuronZer
 
 - [Read the documentation for project](docs/info.md)
 - Full golden regression: `test/golden` (11,776 frames)
+- Companion app: [`app/index.html`](app/index.html), an interactive model of the chip with the CYD's SCAN, 3x3 and FEAT screens and a byte-level I2C console ([open it in the browser](https://raw.githack.com/pe8sutd/tt-gf26g-neuronzero/main/app/index.html))
 
 ## What is Tiny Tapeout?
 

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuronZero on silicon</title>
+<meta name="claude:search" content="An interactive companion app for NeuronZero, a nine-input programmable neuron taped out on a Tiny Tapeout GF180 tile, styled like the original NeuronZero site. Toggle the nine inputs, load digit programs, draw a digit and run SCAN, 3x3 and FEAT, watch the chip's I2C traffic and its 12-clock accumulator, and send your own I2C transactions to a model of the chip. Dark navy with yellow match lamps, like a relay-board lab.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0f24;--panel:#121836;--panel2:#172045;--edge:#2a3566;--grid:#1f2850;--text:#e6ecf5;--soft:#aab4d4;--dim:#8a96b8;--accent:#fde725;--lit:#38c6ff;--pos:#5ec962;--neg:#ff6e6e;--mute:#56638f;--s1:#338ced}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 Archivo,system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{margin:0;text-wrap:balance}h2{font-size:clamp(30px,3.6vw,44px);line-height:1.04;font-stretch:82%;font-weight:680}h3{font-size:clamp(20px,2vw,25px);line-height:1.15;font-stretch:88%;font-weight:640}
+p{margin:0}.soft{color:var(--soft)}.dim{color:var(--dim);font-size:14px}.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+section{padding:72px 0;border-top:1px solid var(--edge)}.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--edge);background:transparent;color:var(--text);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+button:hover,.btn:hover{background:var(--panel2)}.pri{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}.pri:hover{background:#fff07a}
+button:focus-visible,.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:disabled{opacity:.45;cursor:not-allowed}
+a{color:var(--lit)}.panel{background:var(--panel);border:1px solid var(--edge);border-radius:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+@media(max-width:600px){.wrap{padding:0 16px}section{padding:56px 0}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:rgba(11,15,36,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--edge)}
+header .wrap{display:flex;align-items:center;gap:20px;height:64px}
+.brand{font-weight:700;font-stretch:80%;font-size:20px;color:var(--text);text-decoration:none;white-space:nowrap}.brand b{color:var(--accent);font-weight:700}
+nav{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}nav a{flex:none;color:var(--soft);text-decoration:none;font-size:15px;padding:8px 10px;border-bottom:2px solid transparent;white-space:nowrap}
+nav a:hover{color:var(--text)}nav a.on{color:var(--accent);border-color:var(--accent)}
+@media(max-width:760px){header .pri{display:none}header .wrap{gap:12px}.brand{font-size:17px}}
+</style>
+<header><div class="wrap">
+  <a class="brand" href="#top">NeuronZero <b>·</b> TTGF26g</a>
+  <nav id="nav"><a href="#top">Overview</a><a href="#lab">Lab</a><a href="#chip">Chip</a><a href="#bus">I2C bus</a><a href="#verify">Results</a><a href="#builds">Six builds</a></nav>
+  <a class="btn pri" href="#lab">Open the lab</a>
+</div></header>
+
+<style>
+.hero{padding:56px 0 64px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px;align-items:start}
+.hero h1{font-size:clamp(40px,5.4vw,64px);line-height:.98;font-stretch:78%;font-weight:700;letter-spacing:-.015em}
+.lede{font-size:clamp(18px,1.6vw,21px);line-height:1.5;color:var(--soft);margin-top:20px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.pins{margin-top:32px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pin{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--panel);border:1px solid var(--edge);border-radius:8px;font-size:14px}
+.pin i{width:12px;height:12px;border-radius:50%;background:#26305a;flex:none}.pin i.on{background:var(--lit);box-shadow:0 0 10px var(--lit)}.pin i.m{background:var(--accent);box-shadow:0 0 12px var(--accent)}
+.pin span{color:var(--dim);margin-left:auto}
+.neuron{padding:24px}
+.nhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;min-height:38px;padding:0 12px}.seg button.on{background:var(--panel2);color:var(--accent)}
+select{font:inherit;font-size:16px;min-height:40px;background:var(--panel2);color:var(--text);border:1px solid var(--edge);border-radius:8px;padding:0 10px}
+.inputs{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+.inp{display:flex;flex-direction:column;align-items:center;gap:6px}
+.inp button{width:100%;aspect-ratio:1;min-height:0;padding:0;justify-content:center;border-radius:8px;background:#0e1430;font-weight:600;font-size:15px;color:var(--dim)}
+.inp button.on{background:var(--lit);color:#04263a;border-color:var(--lit);box-shadow:0 0 14px rgba(56,198,255,.55)}
+.w{font-size:13px;font-variant-numeric:tabular-nums}.w.p{color:var(--pos)}.w.n{color:var(--neg)}
+.sumrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:20px;align-items:stretch}
+.cell{background:#0e1430;border:1px solid var(--edge);border-radius:8px;padding:10px 12px}.cell small{display:block;color:var(--dim);font-size:13px}.cell b{font-size:24px;font-stretch:82%;font-variant-numeric:tabular-nums}
+.lamp{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:8px;border:1px solid var(--edge);font-weight:700;font-stretch:85%;font-size:20px;color:var(--dim);background:#0e1430}
+.lamp.on{background:var(--accent);color:var(--bg);border-color:var(--accent);box-shadow:0 0 28px rgba(253,231,37,.5)}
+.eq{margin-top:16px;color:var(--dim);font-size:14px}
+@media(max-width:900px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.sumrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.inputs{grid-template-columns:repeat(5,minmax(0,1fr))}.pins{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="hero" id="top"><div class="wrap">
+  <div>
+    <h1>One neuron, now on a Tiny Tapeout tile.</h1>
+    <p class="lede">NeuronZero's relay board, rebuilt as 1,677 standard cells on GlobalFoundries 180 nm. The ESP32 touchscreen cannot tell the difference: same I2C chips, same registers, same MATCH wire. It just answers in a microsecond instead of 35 ms.</p>
+    <div class="cta"><a class="btn pri" href="#lab">Draw a digit</a><a class="btn" href="#chip">Inside the chip</a><a class="btn" href="https://github.com/pe8sutd/tt-gf26g-neuronzero">Source on GitHub</a></div>
+    <div class="pins" id="pins"></div>
+    <p class="dim" style="margin-top:10px">The chip's output pins, live from the model below.</p>
+  </div>
+  <div class="panel neuron">
+    <div class="nhead">
+      <h3>Try the neuron</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div class="seg" id="modeSeg"><button data-m="0" class="on">3x3 pixels</button><button data-m="1">9 features</button></div>
+        <select id="digitSel" aria-label="Digit program"></select>
+      </div>
+    </div>
+    <div class="inputs" id="inputs"></div>
+    <div class="sumrow">
+      <div class="cell"><small>Bias 8·BC+2·BM+BF</small><b id="bias">0</b></div>
+      <div class="cell"><small>Lit inputs</small><b id="lit">0</b></div>
+      <div class="cell"><small>Node z</small><b id="zval">0</b></div>
+      <div class="lamp" id="lamp">dark</div>
+    </div>
+    <p class="eq">z = Σ lit (W<sub>i</sub> − 128) + 8(BC − 128) + 2(BM − 128) + (BF − 128). MATCH_N falls when z &gt; 0. Every click here is an I2C write to the chip model, logged in the bus console.</p>
+  </div>
+</div></div>
+
+<style>
+.map{padding:24px;margin-top:-24px}
+.maphead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:14px}
+.cols{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;align-items:end}
+.col{display:flex;flex-direction:column;align-items:center;gap:6px}
+.dots{display:flex;flex-wrap:wrap-reverse;gap:2px;justify-content:center;align-content:flex-start}
+.dots i{width:7px;height:7px;border-radius:1px;background:#26305a;cursor:pointer}.dots i.y{background:var(--accent)}.dots i.cur{outline:2px solid var(--lit);outline-offset:1px}
+.col small{color:var(--dim);font-size:13px}
+@media(max-width:600px){.dots i{width:5px;height:5px}}
+</style>
+<div class="wrap"><div class="panel map">
+  <div class="maphead"><h3 id="mapTitle">All 512 inputs</h3><p class="dim">Grouped by how many inputs are lit. Yellow fires. Click a square to present that frame.</p></div>
+  <div class="cols" id="cols"></div>
+</div></div>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--edge);border:1px solid var(--edge);border-radius:12px;overflow:hidden;margin-top:48px}
+.stat{background:var(--bg);padding:24px}.stat b{display:block;font-size:clamp(34px,4vw,52px);line-height:1;font-stretch:82%;font-weight:680}.stat b em{font-style:normal;color:var(--accent)}
+.stat p{margin-top:10px;font-size:15px;color:var(--soft)}.stat small{display:block;margin-top:6px;color:var(--dim);font-size:13px}
+.decel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;margin-top:64px;align-items:center}
+.bars{display:grid;gap:14px}.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 6em;gap:12px;align-items:center;font-size:15px}
+.bar div{height:14px;border-radius:3px;background:var(--mute)}.bar div.a{background:var(--accent)}.bar span{text-align:right;font-variant-numeric:tabular-nums;color:var(--soft)}
+@media(max-width:860px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.decel{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap">
+  <div class="stats">
+    <div class="stat"><b>1<em>×</em>1</b><p>Tiny Tapeout tile, about 340 × 160 µm of GF180</p><small>tiles in info.yaml</small></div>
+    <div class="stat"><b>1,677</b><p>standard cells, 242 of them flip-flops, at 83.2% utilisation</p><small>reported by LibreLane</small></div>
+    <div class="stat"><b>1 µs</b><p>per decision: one 13-bit adder, 12 clocks at 12 MHz</p><small>worked out from the RTL</small></div>
+    <div class="stat"><b>11,776</b><p>golden frames from the FPGA testbench, every one matched</p><small>measured in simulation</small></div>
+  </div>
+  <div class="decel">
+    <div><h2>Still a deliberate decelerator, just a faster one.</h2><p class="soft" style="margin-top:16px">The neuron itself settles in a microsecond. What the ESP32 actually waits for is the I2C bus: a frame is three bytes at 100 kHz, a whole program twelve wipers over three chips. The relay board needed 12.18 ms for its three ranks of relays to fall in line, so the CYD firmware still waits 40 ms out of habit.</p></div>
+    <div class="bars" id="speedBars"></div>
+  </div>
+</div>
+
+<style>
+.labgrid{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:24px;margin-top:28px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:24px}.tabs button.on{border-color:var(--accent);color:var(--accent)}
+.pad{width:100%;max-width:320px;aspect-ratio:1;border-radius:12px;border:1px solid var(--edge);touch-action:none;cursor:crosshair;display:block;background:var(--panel)}
+.padbar{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.digits{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.dg{aspect-ratio:1;border-radius:8px;border:1px solid var(--edge);display:flex;align-items:center;justify-content:center;font-size:clamp(18px,2.4vw,28px);font-weight:700;font-stretch:80%;color:var(--dim);background:#0e1430;transition:background .12s}
+.dg.ask{border-color:var(--lit);color:var(--lit)}.dg.yes{background:#3b3a12;color:var(--accent);border-color:#8b8016}.dg.no{color:#3c4670}.dg.ch{border-color:var(--s1);color:var(--s1)}.dg.won{background:var(--accent);color:var(--bg);border-color:var(--accent);box-shadow:0 0 20px rgba(253,231,37,.5)}.dg.lost{color:#3c4670;text-decoration:line-through}
+.answer{font-size:clamp(22px,2.6vw,30px);font-stretch:84%;font-weight:640;margin:18px 0 6px;min-height:1.3em}
+.feats{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin-top:16px}
+.ft{background:#0e1430;border:1px solid var(--edge);border-radius:8px;padding:8px 4px;text-align:center;font-size:13px;color:var(--dim)}.ft b{display:block;font-size:15px;color:var(--soft)}.ft.on{border-color:var(--lit);color:#04263a;background:var(--lit)}.ft.on b{color:#04263a}
+.px{display:grid;grid-template-columns:repeat(3,44px);gap:4px}.px i{height:44px;border-radius:6px;background:#0e1430;border:1px solid var(--edge)}.px i.on{background:var(--lit);border-color:var(--lit)}
+.labrow{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin-top:16px}
+.timing{margin-top:16px;font-size:14px;color:var(--soft)}
+@media(max-width:760px){.labgrid{grid-template-columns:minmax(0,1fr)}.feats{grid-template-columns:repeat(5,minmax(0,1fr))}}
+</style>
+<section id="lab"><div class="wrap">
+  <h2>The lab: three screens of the CYD, against the chip.</h2>
+  <p class="soft" style="margin-top:14px;max-width:68ch">Draw with a mouse, finger or pen. The drawing is measured line for line as the ESP32 measures it, then the chip model is programmed and asked over I2C, exactly as <span class="mono">board.h</span> would. Ideal pots, so no calibration step.</p>
+  <div class="tabs" id="labTabs"><button data-t="scan" class="on">SCAN: any digit</button><button data-t="pixels">3x3: one digit's detector</button><button data-t="features">FEAT: nine features</button></div>
+  <div class="labgrid">
+    <div>
+      <canvas class="pad" id="pad" width="320" height="320" aria-label="Drawing pad"></canvas>
+      <div class="padbar"><button class="pri" id="go">GO</button><button id="clear">Clear</button><select id="labDigit" aria-label="Detector digit" hidden></select></div>
+      <p class="dim" style="margin-top:8px" id="labHint">Draw any digit, then GO.</p>
+    </div>
+    <div>
+      <div class="digits" id="digits"></div>
+      <p class="answer" id="answer"></p>
+      <p class="dim" id="note">SCAN holds the drawing's nine features on the inputs while the ten digit programs take turns on the pots, then settles ties head to head.</p>
+      <div class="labrow">
+        <div id="pxWrap"><p class="dim">3x3 pixels</p><div class="px" id="px"></div></div>
+        <div style="flex:1;min-width:240px"><p class="dim">Nine features (F0–F8)</p><div class="feats" id="feats"></div></div>
+      </div>
+      <p class="timing" id="timing"></p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.chipgrid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;margin-top:28px}
+.diagram{padding:20px;display:flex;align-items:center}.diagram svg{width:100%;height:auto;display:block}
+.regs{padding:20px;display:grid;gap:16px}
+.rtab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.rtab th,.rtab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--grid)}.rtab th{color:var(--dim);font-weight:500}
+.wip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.wp{background:#0e1430;border:1px solid var(--edge);border-radius:8px;padding:6px 8px;font-size:13px}.wp small{color:var(--dim);display:block}.wp b{font-size:16px;font-variant-numeric:tabular-nums}.wp.p b{color:var(--pos)}.wp.n b{color:var(--neg)}
+.stepper{padding:20px;margin-top:24px}
+.steps{display:grid;gap:4px;margin-top:14px}
+.st{display:grid;grid-template-columns:5.5em 3.2em minmax(0,1fr) 4.5em 4.5em;gap:10px;align-items:center;font-size:14px;font-variant-numeric:tabular-nums;padding:4px 8px;border-radius:6px}
+.st.cur{background:var(--panel2);outline:1px solid var(--lit)}.st .t{height:10px;position:relative;background:var(--grid);border-radius:2px}.st .t i{position:absolute;top:0;bottom:0;border-radius:2px}
+.st span:last-child{text-align:right}.st .off{color:#4b557e}
+.stbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pinout{margin-top:24px;padding:20px}
+@media(max-width:900px){.chipgrid{grid-template-columns:minmax(0,1fr)}.st{grid-template-columns:4.5em 2.8em minmax(0,1fr) 3.6em 3.8em;font-size:13px}}
+</style>
+<section id="chip"><div class="wrap">
+  <h2>Inside the chip: four I2C devices and one adder.</h2>
+  <p class="soft" style="margin-top:14px;max-width:68ch">The I2C target and register models are ported from the CMOD A7 design (<span class="mono">fpga_cyd/</span>). The summing tree became a single 13-bit adder that walks the twelve wipers, one per clock. Registers below are the model's live state.</p>
+  <div class="chipgrid">
+    <div class="panel diagram"><svg viewBox="0 0 640 380" role="img" aria-label="Block diagram of the chip">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a96b8"/></marker></defs>
+      <g font-family="Archivo,sans-serif" font-size="14" fill="#e6ecf5">
+        <rect x="8" y="8" width="624" height="364" rx="10" fill="none" stroke="#2a3566" stroke-dasharray="5 5"/>
+        <text x="20" y="32" fill="#8a96b8" font-size="13">tt_um_pe8sutd_neuronzero, 1x1 tile, GF180 · 12 MHz</text>
+        <rect x="24" y="150" width="120" height="84" rx="8" fill="#172045" stroke="#2a3566"/><text x="84" y="183" text-anchor="middle" font-weight="600">I2C target</text><text x="84" y="203" text-anchor="middle" fill="#8a96b8" font-size="12">3-sample filter</text><text x="84" y="219" text-anchor="middle" fill="#8a96b8" font-size="12">open-drain SDA</text>
+        <rect x="200" y="54" width="160" height="70" rx="8" fill="#172045" stroke="#2a3566"/><text x="280" y="84" text-anchor="middle" font-weight="600">MCP23017 · 0x20</text><text x="280" y="104" text-anchor="middle" fill="#8a96b8" font-size="12">IODIR, OLAT → 9 pixels</text>
+        <rect x="200" y="150" width="160" height="56" rx="8" fill="#172045" stroke="#2a3566"/><text x="280" y="175" text-anchor="middle" font-weight="600">MCP4461 · 0x2C</text><text x="280" y="194" text-anchor="middle" fill="#8a96b8" font-size="12">W1 W2 W3 W4</text>
+        <rect x="200" y="214" width="160" height="56" rx="8" fill="#172045" stroke="#2a3566"/><text x="280" y="239" text-anchor="middle" font-weight="600">MCP4461 · 0x2D</text><text x="280" y="258" text-anchor="middle" fill="#8a96b8" font-size="12">W5 W6 W7 W8</text>
+        <rect x="200" y="278" width="160" height="56" rx="8" fill="#172045" stroke="#2a3566"/><text x="280" y="303" text-anchor="middle" font-weight="600">MCP4461 · 0x2E</text><text x="280" y="322" text-anchor="middle" fill="#8a96b8" font-size="12">W9 BC BM BF</text>
+        <rect x="414" y="150" width="120" height="120" rx="8" fill="#172045" stroke="#38c6ff"/><text x="474" y="182" text-anchor="middle" font-weight="600">Neuron</text><text x="474" y="204" text-anchor="middle" fill="#8a96b8" font-size="12">12:1 code mux</text><text x="474" y="222" text-anchor="middle" fill="#8a96b8" font-size="12">13-bit adder</text><text x="474" y="240" text-anchor="middle" fill="#8a96b8" font-size="12">z &gt; 0 ?</text>
+        <path d="M144 192H180V89H198M180 178H198M180 192V242H198M180 242V306H198" fill="none" stroke="#8a96b8" marker-end="url(#ar)"/>
+        <path d="M360 89H390V170H412" fill="none" stroke="#38c6ff" marker-end="url(#ar)"/><text x="394" y="132" fill="#38c6ff" font-size="12">pixels</text>
+        <path d="M360 178H388M360 242H388M360 306H388V250H412" fill="none" stroke="#8a96b8" marker-end="url(#ar)"/><text x="364" y="330" fill="#8a96b8" font-size="12">108 bits</text>
+        <path d="M534 210H600" fill="none" stroke="#fde725" stroke-width="2" marker-end="url(#ar)"/>
+        <circle id="dLamp" cx="604" cy="250" r="9" fill="#26305a"/><text x="560" y="200" fill="#fde725" font-size="13">uo[0]</text><text x="548" y="280" fill="#8a96b8" font-size="12">MATCH_N</text>
+        <text x="24" y="270" fill="#8a96b8" font-size="12">ui[0] SCL ← GPIO27</text><text x="24" y="288" fill="#8a96b8" font-size="12">uio[0] SDA ↔ GPIO22</text><text x="24" y="306" fill="#8a96b8" font-size="12">uo[0] MATCH_N → GPIO35</text>
+      </g></svg></div>
+    <div class="panel regs" id="regs"></div>
+  </div>
+  <div class="panel stepper">
+    <div class="maphead" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px"><h3>Twelve clocks, one decision</h3>
+      <div class="stbar"><button id="clk">Clock once</button><button id="run" class="pri">Run 12 clocks</button><span class="dim mono" id="clkInfo"></span></div></div>
+    <p class="dim">Index 0–8 adds a wiper only if its input is lit; 9, 10 and 11 add BC×8, BM×2 and BF. At index 11 the sum is compared with zero and the accumulator clears.</p>
+    <div class="steps" id="steps"></div>
+  </div>
+  <div class="panel pinout">
+    <h3>Pins and wiring to the CYD</h3>
+    <div style="overflow-x:auto;margin-top:12px"><table class="rtab"><thead><tr><th>Pin</th><th>Signal</th><th>To the ESP32-2432S028R</th><th>Notes</th></tr></thead><tbody id="pinTable"></tbody></table></div>
+    <p class="dim" style="margin-top:12px">Build the CYD firmware with <span class="mono">-D POT_P1_P2_SWAPPED=0</span>, as for the FPGA emulator. Never tie the two boards' 3.3 V together.</p>
+  </div>
+</div></section>
+
+<style>
+.busgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;margin-top:28px}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+.cmd{display:flex;gap:8px;margin-top:16px}.cmd input{flex:1;font:16px "JetBrains Mono",monospace;background:#0e1430;color:var(--text);border:1px solid var(--edge);border-radius:8px;padding:0 12px;min-height:44px}
+.log{height:420px;overflow-y:auto;padding:14px;font:13px/1.6 "JetBrains Mono",ui-monospace,monospace}
+.log div{white-space:pre-wrap;word-break:break-word;border-bottom:1px solid var(--grid);padding:4px 0}.log .k{color:var(--pos)}.log .x{color:var(--neg)}.log .c{color:var(--dim)}.log .r{color:var(--lit)}
+.code{margin-top:20px}.code pre{margin:0;background:#0e1430;border:1px solid var(--edge);border-radius:8px;padding:14px;font:13px/1.55 "JetBrains Mono",monospace;max-height:280px;overflow:auto}
+@media(max-width:900px){.busgrid{grid-template-columns:minmax(0,1fr)}.log{height:320px}}
+</style>
+<section id="bus"><div class="wrap">
+  <h2>The I2C bus, byte by byte.</h2>
+  <p class="soft" style="margin-top:14px;max-width:68ch">Every transaction the page makes lands here with its ACKs, just as a logic analyser on GPIO22/27 would show it. Send your own: <span class="mono">w 20 12 EF 01</span> writes, <span class="mono">r 2C 2</span> reads, <span class="mono">wr 2C 0C : 2</span> writes then reads after a repeated START.</p>
+  <div class="busgrid">
+    <div>
+      <p class="dim" style="margin-bottom:8px">board.h calls</p>
+      <div class="presets" id="presets"></div>
+      <form class="cmd" id="cmdForm"><input id="cmdIn" aria-label="I2C command" placeholder="w 2C 00 60 10 B0" autocomplete="off" spellcheck="false"><button class="pri">Send</button></form>
+      <p class="dim" style="margin-top:8px" id="cmdErr">Hex bytes. Addresses are 7-bit. An address off the board is NACKed.</p>
+      <div class="code"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><p class="dim">Arduino sketch for the CYD, current program</p><button id="copy">Copy</button></div><pre id="sketch"></pre></div>
+    </div>
+    <div class="panel log" id="log" aria-live="polite"></div>
+  </div>
+</div></section>
+
+<style>
+.vgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:28px}
+.checks{padding:20px;display:grid;gap:8px}.ck{display:flex;gap:12px;align-items:center;font-size:15px;padding:8px 0;border-bottom:1px solid var(--grid)}.ck i{width:10px;height:10px;border-radius:50%;background:var(--pos);flex:none}.ck span{margin-left:auto;color:var(--dim);font-size:13px}
+.golden{padding:20px}.gr{display:grid;grid-template-columns:4.6em minmax(0,1fr) 5em;gap:10px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums;padding:3px 0}.gr div{height:8px;background:var(--accent);border-radius:2px}.gr span:last-child{text-align:right;color:var(--soft)}
+@media(max-width:860px){.vgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="verify"><div class="wrap">
+  <h2>Every frame the FPGA got right, the chip gets right.</h2>
+  <p class="soft" style="margin-top:14px;max-width:68ch">The upstream testbench drives an I2C master the way the CYD does: configure, program, read all twelve wipers back, then all 512 inputs. Ported to the chip, it passes on every program. The tapeout build also clears Tiny Tapeout's precheck and a gate-level simulation of the routed netlist.</p>
+  <div class="vgrid">
+    <div class="panel checks" id="checks"></div>
+    <div class="panel golden"><h3>Golden frames per program</h3><p class="dim" style="margin:6px 0 12px">expected.hex from fpga_cyd/tb, ideal pots: wiper readback, z and MATCH</p><div id="golden"></div></div>
+  </div>
+</div></section>
+
+<style>
+.builds{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:28px}
+.bd{padding:18px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);display:flex;flex-direction:column;gap:8px;text-decoration:none;color:var(--text)}
+.bd:hover{background:var(--panel2)}.bd small{color:var(--dim);font-size:13px}.bd b{font-size:19px;font-stretch:85%}.bd p{font-size:14px;color:var(--soft)}.bd.me{border-color:var(--accent)}.bd.me small{color:var(--accent)}
+footer{border-top:1px solid var(--edge);padding:40px 0 56px;color:var(--dim);font-size:14px}footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between}
+@media(max-width:1000px){.builds{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:560px){.builds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section id="builds"><div class="wrap">
+  <h2>Six builds, one truth table.</h2>
+  <p class="soft" style="margin-top:14px;max-width:68ch">The same w · x + b &gt; 0 in a new material each time. The first five are Gavin Tan's NeuronZero; the sixth is this chip.</p>
+  <div class="builds">
+    <a class="bd" href="https://neuronzero.vercel.app/software"><small>1 · PyTorch</small><b>Software</b><p>The trained neuron, nine weights and a bias.</p></a>
+    <a class="bd" href="https://neuronzero.vercel.app/circuit"><small>2 · LTspice</small><b>Circuit</b><p>Pots, a summing node and a comparator.</p></a>
+    <a class="bd" href="https://neuronzero.vercel.app/relays"><small>3 · 19 relays</small><b>Relays</b><p>The board the CYD programs over I2C.</p></a>
+    <a class="bd" href="https://neuronzero.vercel.app/fpga"><small>4 · CMOD A7</small><b>FPGA</b><p>The board emulated, register for register.</p></a>
+    <a class="bd" href="https://neuronzero.vercel.app/chip"><small>5 · Cadence</small><b>CMOS chip</b><p>A full-custom pad-ring chip study.</p></a>
+    <a class="bd me" href="#chip"><small>6 · Tiny Tapeout GF26g</small><b>This tile</b><p>Taped out, behind the same connector.</p></a>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <p>NeuronZero by Gavin Tan, MIT licence (<a href="https://github.com/GavinnnTann/NeuronZero">GitHub</a>, <a href="https://neuronzero.vercel.app/">site</a>). Tiny Tapeout port by pe8sutd (<a href="https://github.com/pe8sutd/tt-gf26g-neuronzero">repo</a>, <a href="https://github.com/TinyTapeout/tinytapeout-gf-26g/pull/153">submission PR #153</a>).</p>
+  <p>The chip here is a JavaScript model of the taped-out RTL, not the silicon.</p>
+</div></footer>
+
+<script>
+{
+const D = {"PROGRAMS":[[[96,176,176,240,32,240,224,176,128,87,128,128],[64,112,96,64,208,80,128,128,80,125,128,128],[144,128,96,64,160,128,240,144,224,109,128,128],[112,176,128,32,224,192,128,192,192,95,128,128],[112,64,144,224,192,160,64,96,80,125,128,128],[160,240,160,224,224,48,208,160,144,81,128,128],[48,80,32,192,160,112,208,192,176,115,128,128],[176,176,160,64,96,144,96,96,64,127,128,128],[160,192,160,144,240,96,160,176,112,93,128,128],[144,208,160,144,192,128,64,80,96,115,128,128]],[[176,192,32,64,208,176,112,32,48,115,128,128],[64,80,208,224,240,32,64,16,160,107,128,128],[192,64,96,176,192,128,144,96,192,109,128,128],[208,80,96,160,144,32,80,208,80,123,128,128],[80,112,80,64,160,112,128,96,160,125,128,128],[160,80,208,48,128,64,48,160,96,127,128,128],[144,96,176,80,160,176,224,128,144,111,128,128],[112,80,96,192,32,112,112,96,160,127,128,128],[144,160,128,96,128,176,64,144,192,115,128,128],[64,240,112,80,48,64,112,160,160,125,128,128]]],"ACC":[[929,939,794,804,860,695,876,861,696,817],[948,944,862,878,868,896,958,884,924,909]],"PAIRS":[[208,224,16,16,144,240,144,144,64,127,128,128],[144,192,96,80,144,144,112,112,80,127,128,128],[112,176,96,64,160,208,160,48,112,125,128,128],[240,176,112,128,176,208,128,128,64,115,128,128],[144,192,32,96,160,208,160,48,112,125,128,128],[160,192,64,128,176,112,64,96,96,127,128,128],[192,176,128,80,240,192,144,128,112,117,128,128],[160,160,64,96,192,144,176,32,16,125,128,128],[208,96,112,128,224,208,144,80,96,119,128,128],[48,112,160,160,160,48,80,80,128,125,128,128],[48,112,160,160,176,112,128,16,192,121,128,128],[144,96,192,208,144,112,112,128,128,119,128,128],[48,112,128,240,192,96,128,16,160,117,128,128],[80,128,128,176,176,64,48,96,144,127,128,128],[128,128,176,128,240,128,128,128,160,115,128,128],[80,48,176,208,176,16,128,80,128,123,128,128],[128,64,176,192,208,112,128,96,144,119,128,128],[128,112,144,144,176,192,176,64,208,115,128,128],[240,96,192,224,160,160,144,176,128,115,128,128],[160,128,32,240,192,176,208,64,224,113,128,128],[128,112,80,192,192,80,80,112,160,125,128,128],[176,128,144,128,224,160,144,144,144,119,128,128],[144,32,128,224,176,48,192,112,128,123,128,128],[208,48,144,208,240,144,160,112,160,111,128,128],[224,112,160,192,128,128,96,192,80,125,128,128],[160,144,32,240,128,112,112,144,128,127,128,128],[176,144,96,192,160,32,16,176,112,127,128,128],[224,144,176,112,240,128,144,240,112,117,128,128],[176,80,144,176,144,32,128,160,96,127,128,128],[224,32,160,208,192,112,128,160,112,121,128,128],[48,176,16,112,144,128,160,80,208,127,128,128],[48,160,48,128,160,64,48,96,240,125,128,128],[112,160,128,16,224,144,144,128,160,125,128,128],[16,80,96,112,160,16,176,64,224,125,128,128],[96,16,112,112,240,128,144,64,176,125,128,128],[128,128,144,144,144,80,64,144,128,127,128,128],[192,144,240,48,240,144,144,192,128,119,128,128],[144,64,192,144,160,32,128,144,112,127,128,128],[208,16,240,128,208,112,128,144,128,119,128,128],[192,144,192,80,240,192,208,144,144,107,128,128],[144,96,176,128,160,128,240,128,112,119,128,128],[208,64,208,128,240,192,240,128,144,103,128,128],[96,80,112,208,64,64,128,112,176,127,128,128],[144,32,112,224,112,112,128,96,144,127,128,128],[240,112,176,144,224,240,128,144,192,107,128,128]],"SPECS":[{"kind":"DENSITY","r0":12,"r1":16,"c0":0,"c1":16,"t":220,"name":"base","note":"F0: heavy base: 22% of the bottom quarter is ink"},{"kind":"HOLE_AREA","r0":0,"r1":8,"c0":0,"c1":16,"t":1,"name":"topO","note":"F1: a closed loop in the top half - 0, 8, 9"},{"kind":"OPEN_RIGHT","r0":4,"r1":8,"c0":0,"c1":16,"t":23,"name":"opR","note":"F2: open on the right, upper middle - 1, 5, 6"},{"kind":"OPEN_LEFT","r0":4,"r1":8,"c0":0,"c1":16,"t":26,"name":"opL","note":"F3: open on the left, upper middle - 1, 2, 3, 7"},{"kind":"CENTRE_ROW","r0":0,"r1":16,"c0":0,"c1":16,"t":690,"name":"low","note":"F4: the ink's centre sits below row 6.9 of 16"},{"kind":"HOLE_AREA","r0":8,"r1":16,"c0":0,"c1":16,"t":1,"name":"botO","note":"F5: a closed loop in the bottom half - 0, 6, 8"},{"kind":"CENTRE_ROW","r0":0,"r1":16,"c0":0,"c1":16,"t":840,"name":"low+","note":"F6: the ink's centre sits below row 8.4 of 16"},{"kind":"CROSS_COL","r0":0,"r1":16,"c0":8,"c1":9,"t":3,"name":"3bar","note":"F7: three strokes cross the centre column - 3, 5, 8"},{"kind":"DENSITY","r0":8,"r1":12,"c0":4,"c1":8,"t":150,"name":"midL","note":"F8: ink left of centre, just below the middle"}]};
+const $ = s => document.querySelector(s);
+const hex = n => n.toString(16).toUpperCase().padStart(2,'0');
+const LBL = ['W1','W2','W3','W4','W5','W6','W7','W8','W9','BC','BM','BF'];
+const WREG = [0x0,0x1,0x6,0x7];
+
+/* ---------------- chip model (taped-out build: no inc/dec, no UART) ---------------- */
+const chip = {
+  g:{iodira:0xFF,iodirb:0xFF,seqop:0,olata:0,olatb:0,ptr:0},
+  pots:[0,1,2].map(()=>({vol:[128,128,128,128],ca:0,d8:0,exp:0,rp:0,rl:0})),
+  reset(){this.g={iodira:0xFF,iodirb:0xFF,seqop:0,olata:0,olatb:0,ptr:0};this.pots.forEach(p=>Object.assign(p,{vol:[128,128,128,128],ca:0,d8:0,exp:0,rp:0,rl:0}))},
+  pixels(){const g=this.g;return ((g.olatb&1&~g.iodirb)<<8)|(g.olata&~g.iodira&0xFF)},
+  configured(){return this.g.iodira===0&&!(this.g.iodirb&1)},
+  codes(){return this.pots.flatMap(p=>p.vol)},
+  start(){this.pots.forEach(p=>{p.exp=0;p.rl=0})},
+  gNext(p){return this.g.seqop?p:(p===0x15?0:p+1)},
+  gRead(){const g=this.g;switch(g.ptr){case 0:return g.iodira;case 1:return g.iodirb;case 0xA:case 0xB:return g.seqop<<5;case 0x12:return g.olata&~g.iodira&0xFF;case 0x13:return g.olatb&~g.iodirb&0xFF;case 0x14:return g.olata;case 0x15:return g.olatb;default:return 0}},
+  gWrite(b,first){const g=this.g;if(first){g.ptr=(b&0x1F)>0x15?0:b&0x1F;return}
+    switch(g.ptr){case 0:g.iodira=b;break;case 1:g.iodirb=b;break;case 0xA:case 0xB:g.seqop=(b>>5)&1;break;case 0x12:case 0x14:g.olata=b;break;case 0x13:case 0x15:g.olatb=b;break}
+    g.ptr=this.gNext(g.ptr)},
+  vch(a){return {0:0,1:1,6:2,7:3}[a]},
+  pWrite(p,b,first){
+    if(p.exp&&!first){p.exp=0;const c=this.vch(p.ca);if(c!==undefined)p.vol[c]=Math.min(256,(p.d8<<8)|b);return}
+    const cmd=(b>>2)&3,a=b>>4;
+    if(cmd===0){p.ca=a;p.d8=b&1;p.exp=1}else if(cmd===3){p.rp=a;p.rl=0}  /* 01/10 inc/dec: not in the 1x1 build */
+  },
+  pRead(p){const c=this.vch(p.rp);let w=c!==undefined?p.vol[c]:([2,3,8,9].includes(p.rp)?128:(p.rp===4||p.rp===10)?0x1FF:0);const v=p.rl?w&0xFF:(w>>8)&1;p.rl^=1;return v},
+  /* one transaction: START addr [bytes] (repeated START addr+R n) STOP */
+  xfer(addr,wbytes,nread){
+    const known=[0x20,0x2C,0x2D,0x2E].includes(addr);const out={addrAck:known,acks:[],data:[],raddrAck:known};
+    this.start();if(!known)return out;
+    const dev=addr===0x20?null:this.pots[addr-0x2C];
+    wbytes.forEach((b,i)=>{dev?this.pWrite(dev,b,i===0):this.gWrite(b,i===0);out.acks.push(true)});
+    if(nread){this.start();for(let i=0;i<nread;i++){out.data.push(dev?this.pRead(dev):this.gRead());if(!dev)this.g.ptr=this.gNext(this.g.ptr)}}
+    return out;
+  },
+  /* the 12-clock neuron */
+  steps(){const c=this.codes(),px=this.pixels();let acc=0;return c.map((code,i)=>{const cen=code-128;const term=i<9?((px>>i)&1?cen:0):i===9?cen*8:i===10?cen*2:cen;acc+=term;return {i,code,term,acc,used:i>=9||((px>>i)&1)}})},
+  z(){const s=this.steps();return s[11].acc}
+};
+
+/* ---------------- bus log ---------------- */
+const log=$('#log');let busUs=0;
+const tUs=(nw,nr,rs)=>(1+nw+nr+(nr?1:0))*90+(rs?20:0)+30; /* 100 kHz: 9 bit-times a byte + START/STOP */
+function addLog(html,cls){const d=document.createElement('div');if(cls)d.className=cls;d.innerHTML=html;log.appendChild(d);while(log.children.length>300)log.firstChild.remove();log.scrollTop=log.scrollHeight}
+function i2c(addr,w,nread=0,note=''){
+  const r=chip.xfer(addr,w,nread);busUs+=tUs(w.length,nread,nread&&w.length);
+  let s=`<span class="c">S</span> ${hex(addr<<1)}${r.addrAck?'<span class="k">A</span>':'<span class="x">N</span>'}`;
+  if(r.addrAck){s+=w.map(b=>` ${hex(b)}<span class="k">A</span>`).join('');
+    if(nread){if(w.length)s+=' <span class="c">Sr</span>';s+=` ${hex((addr<<1)|1)}<span class="k">A</span>`+r.data.map((b,i)=>` <span class="r">${hex(b)}</span>${i<nread-1?'<span class="k">A</span>':'<span class="x">N</span>'}`).join('')}}
+  s+=' <span class="c">P</span>';if(note)s+=`  <span class="c">// ${note}</span>`;addLog(s);refresh();return r}
+const B={
+  detect(){[0x20,0x2C,0x2D,0x2E].forEach((a,i)=>i2c(a,[],0,i?'':'board::detect()'))},
+  configure(){i2c(0x20,[0x00,0x00,0xFE],0,'configure: IODIRA/B');i2c(0x20,[0x14,0,0],0,'OLATA/B = 0')},
+  program(c,why){for(let k=0;k<3;k++){const w=[];for(let ch=0;ch<4;ch++){const v=c[k*4+ch];w.push((WREG[ch]<<4)|((v>>8)&1),v&0xFF)}i2c(0x2C+k,w,0,k?'':why||'programRaw()')}},
+  present(px,why){i2c(0x20,[0x12,px&0xFF,(px>>8)&1],0,why||`present ${px.toString(2).padStart(9,'0')}`)},
+  readWiper(k,ch){const r=i2c(0x2C+k,[(WREG[ch]<<4)|0x0C],2,`readWiper ${LBL[k*4+ch]}`);return ((r.data[0]&1)<<8)|r.data[1]}
+};
+
+/* ---------------- neuron widget ---------------- */
+let mode=0,digit=0;
+const dsel=$('#digitSel');dsel.innerHTML=[...Array(10)].map((_,d)=>`<option value="${d}">Digit "${d}" program</option>`).join('');
+function loadProgram(){B.program(D.PROGRAMS[mode][digit],`"${digit}" ${mode?'FEAT':'3x3'} program`)}
+$('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=+b.dataset.m;[...$('#modeSeg').children].forEach(x=>x.classList.toggle('on',x===b));loadProgram()});
+dsel.addEventListener('change',()=>{digit=+dsel.value;loadProgram()});
+const inputs=$('#inputs');
+function setPixels(px){if(!chip.configured())B.configure();B.present(px)}
+inputs.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setPixels(chip.pixels()^(1<<+b.dataset.i))});
+$('#cols').addEventListener('click',e=>{const t=e.target.closest('i');if(t)setPixels(+t.dataset.p)});
+
+const pop=n=>{let c=0;while(n){c+=n&1;n>>=1}return c};
+function zOf(c,px){let z=8*(c[9]-128)+2*(c[10]-128)+(c[11]-128);for(let i=0;i<9;i++)if((px>>i)&1)z+=c[i]-128;return z}
+
+function refresh(){
+  const c=chip.codes(),px=chip.pixels(),z=chip.z(),m=z>0;
+  const names=mode?D.SPECS.map(s=>s.name):['P0','P1','P2','P3','P4','P5','P6','P7','P8'];
+  inputs.innerHTML=c.slice(0,9).map((v,i)=>`<div class="inp"><button data-i="${i}" class="${(px>>i)&1?'on':''}" aria-pressed="${!!((px>>i)&1)}" title="${mode?D.SPECS[i].note:'pixel P'+i}">${names[i]}</button><span class="w ${v>128?'p':v<128?'n':''}">${v-128>0?'+':''}${v-128}</span></div>`).join('');
+  $('#bias').textContent=zOf(c,0);$('#lit').textContent=pop(px);$('#zval').textContent=(z>0?'+':'')+z;
+  const L=$('#lamp');L.classList.toggle('on',m);L.textContent=m?'MATCH':'dark';
+  /* 512 map */
+  const groups=[...Array(10)].map(()=>[]);for(let p=0;p<512;p++)groups[pop(p)].push(p);
+  $('#cols').innerHTML=groups.map((g,k)=>{const y=g.filter(p=>zOf(c,p)>0).length;return `<div class="col"><div class="dots">${g.map(p=>`<i data-p="${p}" class="${zOf(c,p)>0?'y':''}${p===px?' cur':''}" title="${p.toString(2).padStart(9,'0')}"></i>`).join('')}</div><small>${k}</small><small>${y}/${g.length}</small></div>`}).join('');
+  const total=[...Array(512).keys()].filter(p=>zOf(c,p)>0).length;$('#mapTitle').textContent=`All 512 inputs: ${total} fire`;
+  /* pins */
+  const pins=[['uo[0]','MATCH_N',m?'low':'high',m,'m'],['uo[1]','MATCH',m?'high':'low',m,'m'],['uo[2]','CONFIGURED',chip.configured()?'high':'low',chip.configured(),'on'],['uo[6]','Z_NEG',z<0?'high':'low',z<0,'on']];
+  $('#pins').innerHTML=pins.map(([p,n,lv,v,k])=>`<div class="pin"><i class="${v?k:''}"></i>${n} <span>${p} · ${lv}</span></div>`).join('');
+  $('#dLamp').setAttribute('fill',m?'#fde725':'#26305a');
+  renderRegs();renderSteps();renderSketch();
+}
+
+/* ---------------- registers + stepper ---------------- */
+function renderRegs(){
+  const g=chip.g,c=chip.codes();
+  $('#regs').innerHTML=`<div><h3>MCP23017 · 0x20</h3><table class="rtab" style="margin-top:8px"><tbody>
+  <tr><th>IODIRA</th><td class="mono">${hex(g.iodira)}</td><th>OLATA</th><td class="mono">${hex(g.olata)}</td></tr>
+  <tr><th>IODIRB</th><td class="mono">${hex(g.iodirb)}</td><th>OLATB</th><td class="mono">${hex(g.olatb)}</td></tr>
+  <tr><th>pointer</th><td class="mono">${hex(g.ptr)}</td><th>pixels</th><td class="mono">${chip.pixels().toString(2).padStart(9,'0')}</td></tr></tbody></table></div>
+  ${[0,1,2].map(k=>`<div><p class="dim" style="margin-bottom:6px">MCP4461 · 0x${hex(0x2C+k)}</p><div class="wip">${[0,1,2,3].map(ch=>{const i=k*4+ch,v=c[i];return `<div class="wp ${v>128?'p':v<128?'n':''}"><small>${LBL[i]} · reg ${hex(WREG[ch])}</small><b>${v}</b></div>`}).join('')}</div></div>`).join('')}`;
+}
+let cur=-1;
+function renderSteps(){
+  const s=chip.steps(),max=Math.max(64,...s.map(x=>Math.abs(x.term)));
+  $('#steps').innerHTML=`<div class="st dim"><span>clock</span><span>code</span><span>term</span><span>term</span><span>accum</span></div>`+s.map(x=>{const w=Math.abs(x.term)/max*50;return `<div class="st ${x.i===cur?'cur':''}"><span>${x.i} · ${LBL[x.i]}${x.i===9?'×8':x.i===10?'×2':''}</span><span class="${x.used?'':'off'}">${x.code}</span><span class="t"><i style="left:${x.term<0?50-w:50}%;width:${w}%;background:${x.term<0?'var(--neg)':'var(--pos)'}"></i></span><span class="${x.used?'':'off'}">${x.term>0?'+':''}${x.term}</span><span>${x.i<=cur?(x.acc>0?'+':'')+x.acc:''}</span></div>`}).join('');
+  $('#clkInfo').textContent=cur<0?'idle':cur===11?`z = ${s[11].acc} → MATCH_N = ${s[11].acc>0?0:1}`:`index ${cur}`;
+}
+$('#clk').addEventListener('click',()=>{cur=cur>=11?0:cur+1;renderSteps()});
+let runT=null;$('#run').addEventListener('click',()=>{clearInterval(runT);cur=-1;runT=setInterval(()=>{cur++;renderSteps();if(cur>=11)clearInterval(runT)},280)});
+
+/* ---------------- speed bars ---------------- */
+(function(){const rows=[['Relay board','40 ms wait',40000,0],['I2C program','12 wipers',(3*(1+8)*90+90)/1,0],['I2C frame','3 bytes',4*90+30,0],['Chip decides','12 clocks',1,1]];
+ const lg=v=>Math.log10(v+1)/Math.log10(40001);
+ $('#speedBars').innerHTML=rows.map(([a,b,v,acc])=>`<div class="bar"><span style="text-align:left;color:var(--text)">${a}</span><div class="${acc?'a':''}" style="width:${Math.max(2,lg(v)*100)}%"></div><span>${v>=1000?(v/1000).toFixed(v>=10000?0:1)+' ms':v+' µs'}</span></div>`).join('')+`<p class="dim">Log scale. I2C at 100 kHz, worked out from byte counts; relay wait from the CYD firmware.</p>`})();
+
+/* ---------------- pin table, checks, golden ---------------- */
+$('#pinTable').innerHTML=[['ui[0]','SCL','GPIO27 (CN1)','4.7 kΩ pull-up to 3.3 V'],['uio[0]','SDA','GPIO22 (CN1)','open drain, 4.7 kΩ pull-up'],['uo[0]','MATCH_N','GPIO35 (P3)','low = match, push-pull'],['uo[1]','MATCH','LED','high = match'],['uo[2]','CONFIGURED','','pixel pins made outputs'],['uo[5]','I2C_BUSY','','addressed transaction'],['uo[6]','Z_NEG','','sign of z'],['GND','GND','CN1 / P3 GND','connect first']].map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('');
+$('#checks').innerHTML='<h3>Continuous integration on the submitted commit</h3>'+[['RTL tests (cocotb)','test'],['Docs build','docs'],['GDS: LibreLane hardening, 1x1','gds'],['Tiny Tapeout precheck: DRC, antenna, pins','precheck'],['Gate-level simulation of the netlist','gl_test'],['3D viewer published','viewer'],['Golden regression, 11,776 frames','local iverilog'],['Submitted to TTGF26g','PR #153']].map(([a,b])=>`<div class="ck"><i></i>${a}<span>${b}</span></div>`).join('')+`<p class="dim" style="margin-top:8px">Commit 7725173 on <a href="https://github.com/pe8sutd/tt-gf26g-neuronzero">pe8sutd/tt-gf26g-neuronzero</a>.</p>`;
+$('#golden').innerHTML=[...Array(23)].map((_,d)=>`<div class="gr"><span>${d<10?'3x3 "'+d+'"':d<20?'FEAT "'+(d-10)+'"':'FLAP '+(d-20)}</span><div></div><span>512 / 512</span></div>`).join('');
+
+/* ---------------- sketch ---------------- */
+function renderSketch(){const c=chip.codes(),px=chip.pixels();
+  $('#sketch').textContent=`// NeuronZero chip on the CYD: SDA GPIO22, SCL GPIO27, MATCH_N GPIO35
+#include <Wire.h>
+const uint16_t CODES[12] = {${c.join(', ')}};
+const uint8_t REG[4] = {0x00, 0x01, 0x06, 0x07};
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(35, INPUT);
+  Wire.begin(22, 27, 100000);
+  Wire.beginTransmission(0x20);            // IODIRA/B: pixel pins out
+  Wire.write(0x00); Wire.write(0x00); Wire.write(0xFE);
+  Wire.endTransmission();
+  for (int chip = 0; chip < 3; chip++) {   // twelve wipers
+    Wire.beginTransmission(0x2C + chip);
+    for (int ch = 0; ch < 4; ch++) {
+      uint16_t v = CODES[chip * 4 + ch];
+      Wire.write((REG[ch] << 4) | (v >> 8)); Wire.write(v & 0xFF);
+    }
+    Wire.endTransmission();
+  }
+  Wire.beginTransmission(0x20);            // present 0b${px.toString(2).padStart(9,'0')}
+  Wire.write(0x12); Wire.write(0x${hex(px&0xFF)}); Wire.write(0x${hex(px>>8)});
+  Wire.endTransmission();
+  delay(1);                                // the chip needs 1 us
+  Serial.println(digitalRead(35) == LOW ? "MATCH" : "no match");
+}
+void loop() {}`};
+$('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#sketch').textContent);$('#copy').textContent='Copied'}catch(e){$('#copy').textContent='Select and copy'}setTimeout(()=>$('#copy').textContent='Copy',1600)});
+
+/* ---------------- presets + command line ---------------- */
+const P=[['detect()',()=>B.detect()],['configure()',()=>B.configure()],['program "0"',()=>B.program(D.PROGRAMS[0][0],'programRaw "0" 3x3')],['present ring',()=>B.present(0b111101111,'present a "0"')],['readWiper W1',()=>B.readWiper(0,0)],['read all 12',()=>{for(let i=0;i<12;i++)B.readWiper(i>>2,i&3)}],['probe 0x21',()=>i2c(0x21,[],0,'not on the board')],['power-on reset',()=>{chip.reset();addLog('<span class="c">rst_n low, then high: wipers 128, pins inputs</span>');refresh()}]];
+$('#presets').innerHTML=P.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b)P[+b.dataset.i][1]()});
+$('#cmdForm').addEventListener('submit',e=>{e.preventDefault();const t=$('#cmdIn').value.trim().split(/\s+/);const err=$('#cmdErr');
+  try{const op=(t[0]||'').toLowerCase();const a=parseInt(t[1],16);if(!(a>=0&&a<128))throw 'address must be 00-7F';
+    const nums=x=>x.map(v=>{const n=parseInt(v,16);if(!(n>=0&&n<256))throw `bad byte ${v}`;return n});
+    if(op==='w')i2c(a,nums(t.slice(2)));
+    else if(op==='r'){const n=parseInt(t[2]||'1',10);i2c(a,[],Math.min(Math.max(n,1),16))}
+    else if(op==='wr'){const k=t.indexOf(':');if(k<0)throw 'wr needs ": n"';i2c(a,nums(t.slice(2,k)),Math.min(Math.max(parseInt(t[k+1]||'1',10),1),16))}
+    else throw 'start with w, r or wr';err.textContent='Sent.';err.style.color='';}
+  catch(x){err.textContent=String(x);err.style.color='var(--neg)'}});
+
+/* ---------------- sensor (cyd/include/features.h, via web/lib) ---------------- */
+const CANVAS=240,BRUSH=14,REACH=CANVAS-1-2*BRUSH,GRID=16;
+const DISC=[];for(let dy=-BRUSH;dy<=BRUSH;dy++)for(let dx=-BRUSH;dx<=BRUSH;dx++)if(dx*dx+dy*dy<=BRUSH*BRUSH)DISC.push([dx,dy]);
+function renderStrokes(strokes){const ink=new Uint8Array(CANVAS*CANVAS);const pts=strokes.flat().map(([x,y])=>[Math.trunc(x),Math.trunc(y)]);if(!pts.length)return ink;
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0,span=Math.max(w,h,1);
+  const offX=BRUSH+Math.floor((REACH-Math.floor(w*REACH/span))/2),offY=BRUSH+Math.floor((REACH-Math.floor(h*REACH/span))/2);
+  const to=(x,y)=>[offX+Math.floor((Math.trunc(x)-x0)*REACH/span),offY+Math.floor((Math.trunc(y)-y0)*REACH/span)];
+  const cen=new Uint8Array(CANVAS*CANVAS);
+  for(const s of strokes){let last=null;for(const [x,y] of s){const [bx,by]=to(x,y);if(!last)cen[by*CANVAS+bx]=1;else{const [ax,ay]=last;const st=Math.floor(Math.max(Math.abs(bx-ax),Math.abs(by-ay))/3)+1;for(let i=1;i<=st;i++){cen[Math.floor((ay*(st-i)+by*i)/st)*CANVAS+Math.floor((ax*(st-i)+bx*i)/st)]=1}}last=[bx,by]}}
+  for(let i=0;i<cen.length;i++){if(!cen[i])continue;const cx=i%CANVAS,cy=(i-cx)/CANVAS;for(const [dx,dy] of DISC)ink[(cy+dy)*CANVAS+cx+dx]=1}return ink}
+function flood(ink,seen,r,c){const st=[r*GRID+c];seen[r*GRID+c]=1;while(st.length){const cell=st.pop(),cr=Math.floor(cell/GRID),cc=cell%GRID;for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){const nr=cr+dr,nc=cc+dc;if(nr<0||nc<0||nr>=GRID||nc>=GRID)continue;const i=nr*GRID+nc;if(ink[i]||seen[i])continue;seen[i]=1;st.push(i)}}}
+function measure(s,r){const ink=(row,c)=>r.ink[row*GRID+c];let v=0;switch(s.kind){
+  case'DENSITY':{let px=0;for(let row=s.r0;row<s.r1;row++)for(let c=s.c0;c<s.c1;c++)px+=r.counts[row*GRID+c];return Math.floor(1000*px/((s.r1-s.r0)*(s.c1-s.c0)*r.k*r.k))}
+  case'HOLES':return r.holes;
+  case'HOLE_AREA':for(let row=s.r0;row<s.r1;row++)for(let c=s.c0;c<s.c1;c++)v+=r.hole[row*GRID+c];return v;
+  case'OPEN_LEFT':case'OPEN_RIGHT':for(let row=s.r0;row<s.r1;row++){let d=GRID;for(let k=0;k<GRID;k++){const c=s.kind==='OPEN_LEFT'?k:GRID-1-k;if(ink(row,c)){d=k;break}}v+=d}return v;
+  case'OPEN_TOP':case'OPEN_BOTTOM':for(let c=s.c0;c<s.c1;c++){let d=GRID;for(let k=0;k<GRID;k++){const row=s.kind==='OPEN_TOP'?k:GRID-1-k;if(ink(row,c)){d=k;break}}v+=d}return v;
+  case'CROSS_ROW':for(let c=0;c<GRID;c++)v+=ink(s.r0,c)&&(c===0||!ink(s.r0,c-1))?1:0;return v;
+  case'CROSS_COL':for(let row=0;row<GRID;row++)v+=ink(row,s.c0)&&(row===0||!ink(row-1,s.c0))?1:0;return v;
+  case'CENTRE_ROW':case'CENTRE_COL':{let t=0,m=0;for(let row=0;row<GRID;row++)for(let c=0;c<GRID;c++){const n=r.counts[row*GRID+c];t+=n;m+=(s.kind==='CENTRE_ROW'?row:c)*n}return Math.floor(100*m/(t>0?t:1))}
+  case'ASPECT':return Math.floor(100*r.w/(r.h>0?r.h:1))}return 0}
+function sense(strokes){const cv=renderStrokes(strokes);const r={blank:true,bits:0,value:Array(9).fill(0),counts:new Uint16Array(GRID*GRID),ink:new Uint8Array(GRID*GRID),hole:new Uint8Array(GRID*GRID),holes:0,k:1,w:0,h:0};
+  let top=CANVAS,bottom=0,left=CANVAS,right=0;for(let y=0;y<CANVAS;y++)for(let x=0;x<CANVAS;x++)if(cv[y*CANVAS+x]){top=Math.min(top,y);bottom=y+1;left=Math.min(left,x);right=Math.max(right,x+1)}
+  r.blank=bottom===0;if(r.blank)return r;const h=bottom-top,w=right-left,k=Math.floor((Math.max(h,w)+GRID-1)/GRID),sq=GRID*k;const row0=top-Math.floor((sq-h)/2),col0=left-Math.floor((sq-w)/2);Object.assign(r,{k,w,h});
+  for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)if(cv[y*CANVAS+x])r.counts[Math.floor((y-row0)/k)*GRID+Math.floor((x-col0)/k)]++;
+  for(let i=0;i<GRID*GRID;i++)r.ink[i]=10*r.counts[i]>=3*k*k?1:0;
+  const out=new Uint8Array(GRID*GRID);for(let i=0;i<GRID;i++)for(const [er,ec] of [[0,i],[GRID-1,i],[i,0],[i,GRID-1]])if(!r.ink[er*GRID+ec]&&!out[er*GRID+ec])flood(r.ink,out,er,ec);
+  const cnt=new Uint8Array(GRID*GRID);for(let i=0;i<GRID*GRID;i++){r.hole[i]=!r.ink[i]&&!out[i]?1:0;if(r.hole[i]&&!cnt[i]){r.holes++;flood(r.ink,cnt,Math.floor(i/GRID),i%GRID)}}
+  D.SPECS.forEach((s,i)=>{r.value[i]=measure(s,r);if(r.value[i]>=s.t)r.bits|=1<<i});return r}
+const SCREEN=240;
+function screenInk(strokes,size){const ink=new Uint8Array(SCREEN*SCREEN);const stamp=(cx,cy)=>{for(let dy=-BRUSH;dy<=BRUSH;dy++)for(let dx=-BRUSH;dx<=BRUSH;dx++){const x=cx+dx,y=cy+dy;if(dx*dx+dy*dy<=BRUSH*BRUSH&&x>=0&&y>=0&&x<SCREEN&&y<SCREEN)ink[y*SCREEN+x]=1}};
+  for(const s of strokes){let last=null;for(const [px,py] of s){const x=Math.round(px*SCREEN/size),y=Math.round(py*SCREEN/size);if(!last)stamp(x,y);else{const st=Math.floor(Math.max(Math.abs(x-last[0]),Math.abs(y-last[1]))/3)+1;for(let i=1;i<=st;i++)stamp(last[0]+Math.trunc((x-last[0])*i/st),last[1]+Math.trunc((y-last[1])*i/st))}last=[x,y]}}return ink}
+function pixels3(ink){const cell=SCREEN/3;let bits=0;for(let r=0;r<3;r++)for(let c=0;c<3;c++){let n=0;for(let y=r*cell;y<(r+1)*cell;y++)for(let x=c*cell;x<(c+1)*cell;x++)n+=ink[y*SCREEN+x];if(n/(cell*cell)>=0.12)bits|=1<<(r*3+c)}return bits}
+
+/* ---------------- draw pad ---------------- */
+const pad=$('#pad'),ctx=pad.getContext('2d');const PAD=320;let strokes=[],drawing=false,tab='scan';
+function paint(){const dpr=window.devicePixelRatio||1;if(pad.width!==PAD*dpr){pad.width=PAD*dpr;pad.height=PAD*dpr}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#121836';ctx.fillRect(0,0,PAD,PAD);
+  if(tab==='pixels'){ctx.strokeStyle='#39466f';ctx.setLineDash([4,4]);ctx.beginPath();for(const k of[1,2]){ctx.moveTo(k*PAD/3,0);ctx.lineTo(k*PAD/3,PAD);ctx.moveTo(0,k*PAD/3);ctx.lineTo(PAD,k*PAD/3)}ctx.stroke();ctx.setLineDash([])}
+  const br=BRUSH*PAD/CANVAS;ctx.strokeStyle=ctx.fillStyle='#e6ecf5';ctx.lineWidth=2*br;ctx.lineCap=ctx.lineJoin='round';
+  for(const s of strokes){ctx.beginPath();s.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));if(s.length===1){ctx.arc(s[0][0],s[0][1],br,0,7);ctx.fill()}else ctx.stroke()}}
+const pt=e=>{const r=pad.getBoundingClientRect();return [Math.round((e.clientX-r.left)*PAD/r.width),Math.round((e.clientY-r.top)*PAD/r.height)]};
+pad.addEventListener('pointerdown',e=>{if(busy)return;pad.setPointerCapture(e.pointerId);drawing=true;strokes.push([pt(e)]);paint()});
+pad.addEventListener('pointermove',e=>{if(!drawing)return;const s=strokes[strokes.length-1],p=pt(e),q=s[s.length-1];if(p[0]===q[0]&&p[1]===q[1])return;s.push(p);paint()});
+pad.addEventListener('pointerup',()=>{if(drawing){drawing=false;preview()}});
+
+const ld=$('#labDigit');ld.innerHTML=[...Array(10)].map((_,d)=>`<option value="${d}">detector "${d}"</option>`).join('');
+const digitsEl=$('#digits');let lamps=Array(10).fill(''),busy=false;
+function drawDigits(){digitsEl.innerHTML=lamps.map((l,d)=>`<div class="dg ${l}">${d}</div>`).join('')}
+function showSensed(bits3,sensed){$('#px').innerHTML=[...Array(9)].map((_,i)=>`<i class="${(bits3>>i)&1?'on':''}"></i>`).join('');
+  $('#feats').innerHTML=D.SPECS.map((s,i)=>`<div class="ft ${sensed&&!sensed.blank&&(sensed.bits>>i)&1?'on':''}" title="${s.note}"><b>F${i}</b>${s.name}</div>`).join('')}
+function preview(){const s=sense(strokes);const b3=strokes.length?pixels3(screenInk(strokes,PAD)):0;showSensed(b3,s)}
+const notes={scan:'SCAN holds the drawing\'s nine features on the inputs while the ten digit programs take turns on the pots, then settles ties head to head.',pixels:'3x3 cuts the drawing into nine blocks; a block is a lit pixel at 12% ink. One digit\'s program decides.',features:'FEAT measures nine shapes of the drawing (loops, openings, where the ink sits). One digit\'s program decides.'};
+$('#labTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;tab=b.dataset.t;[...$('#labTabs').children].forEach(x=>x.classList.toggle('on',x===b));ld.hidden=tab==='scan';$('#note').textContent=notes[tab];$('#labHint').textContent=tab==='scan'?'Draw any digit, then GO.':'Pick a detector, draw, then GO.';lamps.fill('');drawDigits();$('#answer').textContent='';paint()});
+$('#clear').addEventListener('click',()=>{if(busy)return;strokes=[];lamps.fill('');drawDigits();$('#answer').textContent='';$('#timing').textContent='';paint();preview()});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const pairIndex=(a,b)=>a*9-a*(a-1)/2+b-a-1;
+function ask(codes,bits,why){B.program(codes,why);return chip.z()>0}
+$('#go').addEventListener('click',async()=>{
+  if(busy)return;const s=sense(strokes);if(s.blank){$('#answer').textContent='Draw something first.';return}
+  busy=true;$('#go').disabled=true;busUs=0;lamps.fill('');drawDigits();
+  addLog(`<span class="c">--- ${tab.toUpperCase()} run ---</span>`);
+  if(!chip.configured())B.configure();
+  if(tab==='scan'){
+    B.present(s.bits,`features ${s.bits.toString(2).padStart(9,'0')}`);const matched=[];
+    for(let d=0;d<10;d++){lamps[d]='ask';drawDigits();const y=ask(D.PROGRAMS[1][d],s.bits,`"${d}" FEAT program`);lamps[d]=y?'yes':'no';if(y)matched.push(d);drawDigits();await sleep(150)}
+    let found=matched.length?matched[0]:-1;
+    for(const c of matched.slice(1)){const a=Math.min(found,c),b=Math.max(found,c);lamps[found]=lamps[c]='ch';drawDigits();await sleep(150);const y=ask(D.PAIRS[pairIndex(a,b)],s.bits,`"${a}" or "${b}"?`);const w=y?a:b;lamps[w===found?c:found]='lost';lamps[w]='won';found=w;drawDigits();await sleep(150)}
+    if(found>=0)lamps[found]='won';drawDigits();
+    $('#answer').textContent=found<0?'No digit: none of the ten matched.':`It's a ${found}. ${matched.length} of 10 programs matched.`;
+    const asks=10+Math.max(0,matched.length-1);$('#timing').textContent=`${asks} programs over I2C: ${(busUs/1000).toFixed(1)} ms of bus time. The relay board would have needed about ${asks*40} ms of relay settling on top.`;
+  }else{
+    const d=+ld.value,m=tab==='pixels'?0:1;const bits=m?s.bits:pixels3(screenInk(strokes,PAD));
+    mode=m;digit=d;[...$('#modeSeg').children].forEach(x=>x.classList.toggle('on',+x.dataset.m===m));dsel.value=d;
+    B.program(D.PROGRAMS[m][d],`"${d}" ${m?'FEAT':'3x3'} program`);B.present(0,'blank frame');B.present(bits);
+    const z=chip.z(),y=z>0;lamps[d]=y?'won':'no';drawDigits();
+    $('#answer').textContent=`Detector "${d}": ${y?'MATCH':'no match'} (z = ${z>0?'+':''}${z}).`;
+    $('#timing').textContent=`Test-set balanced accuracy of this detector: ${(D.ACC[m][d]/10).toFixed(1)}%. Bus time ${(busUs/1000).toFixed(2)} ms; the chip settled in 1 µs.`;
+  }
+  busy=false;$('#go').disabled=false;
+});
+
+/* ---------------- nav highlight ---------------- */
+const links=[...document.querySelectorAll('#nav a')];const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
+const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}})},{rootMargin:'-40% 0px -55% 0px'});secs.forEach(s=>s&&io.observe(s));
+
+/* ---------------- boot: the CYD's power-up sequence ---------------- */
+addLog('<span class="c">rst_n released: four devices on the bus</span>');
+B.detect();B.configure();loadProgram();B.present(0b111101111,'present a "0"');
+drawDigits();paint();preview();
+}
+</script>
+</body>
+</html>
