@@ -39,8 +39,8 @@
 module tt_um_pe8sutd_neuronzero #(
     parameter integer CLK_HZ   = 12000000,
     parameter integer BAUD     = 115200,
-    parameter integer HAS_UART = 1,      // fpga/ UART link on ui[3]/uo[4]
-    parameter integer HAS_SELF = 1       // SELFTEST pin
+    parameter integer HAS_UART = 0,      // fpga/ UART link on ui[3]/uo[4]
+    parameter integer HAS_SELF = 0       // SELFTEST pin
 ) (
     input  wire [7:0] ui_in,    // Dedicated inputs
     output wire [7:0] uo_out,   // Dedicated outputs

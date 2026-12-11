@@ -14,8 +14,8 @@ from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles
 
 # Features built in (must match HAS_UART / HAS_SELF in src/project.v)
-HAS_UART = True
-HAS_SELF = True
+HAS_UART = False
+HAS_SELF = False
 
 HALF = 15        # clocks per SCL half period: ~400 kHz at 12 MHz
 BIT = 104        # clocks per UART bit: 115200 baud at 12 MHz
